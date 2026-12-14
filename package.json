@@ -2,9 +2,12 @@
   "name": "vinyl-marketplace",
   "version": "1.0.0",
   "description": "Backend REST API for a vinyl marketplace built with Node.js, Express and MongoDB.",
-  "main": "index.js",
+  "main": "src/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "listen": "node scripts/listen.js",
+    "test": "node --test"
   },
   "repository": {
     "type": "git",
@@ -19,8 +22,11 @@
   },
   "homepage": "https://github.com/bertinio44/Vinyl-marketplace#readme",
   "dependencies": {
+    "bcrypt": "^6.0.0",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
-    "mongoose": "^9.13.4"
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.4",
+    "ws": "^8.23.2"
   }
 }
