@@ -323,3 +323,66 @@ test('CSV streams multiple MongoDB batches without missing or repeating a listin
   const rows = (await response.text()).split('\r\n').slice(1, -1);
   assert.deepEqual(rows.map(row => row.split('"')[1]).sort(), items.map(item => item.id).sort());
 });
+
+test('catalog filters by artist, genre and inclusive price', async t => {
+  const request = await setup(t);
+  const vinyl = { title: 'One', artist: 'Daft Punk', genre: 'House' };
+  const publish = (price, changes = {}) => request('POST', '', 201, {
+    ...data, price, vinyl: { ...vinyl, ...changes },
+  });
+  const hit = await publish(2500);
+  await publish(2501);
+  await publish(2400, { genre: 'Pop' });
+  await publish(2300, { artist: 'Other' });
+  const path = '?artist=Daft%20Punk&genre=House&maxPrice=2500';
+  const items = await request('GET', path, 200, undefined, null);
+  assert.deepEqual(items.map(item => item.id), [hit.id]);
+  assert.equal('purchase' in items[0], false);
+  const empty = await request('GET', '?artist=Unknown', 200, undefined, null);
+  assert.deepEqual(empty, []);
+});
+test('catalog excludes both sold and withdrawn items', async t => {
+  const request = await setup(t);
+  const vinyl = { title: 'Private', artist: 'Scoped' };
+  const publish = () => request('POST', '', 201, { ...data, vinyl });
+  const sold = await publish();
+  const removed = await publish();
+  await request('POST', '/' + sold.id + '/purchase', 201,
+    undefined, otherToken);
+  await request('DELETE', '/' + removed.id, 204);
+  const items = await request('GET', '?artist=Scoped', 200, undefined, null);
+  assert.deepEqual(items, []);
+});
+
+test('catalog paginates equal prices in stable id order', async t => {
+  const request = await setup(t);
+  const records = [];
+  for (const price of [2000, 1000, 1000, 3000]) {
+    const record = await request('POST', '', 201, {
+      ...data, price, vinyl: { title: 'Test', artist: 'Sorted' },
+    });
+    records.push(record);
+  }
+  records.sort((a, b) => a.price - b.price || a.id.localeCompare(b.id));
+  const ids = records.map(record => record.id);
+  const base = '?artist=Sorted&sort=price&order=';
+  async function read(params) {
+    const rows = await request('GET', base + params, 200, undefined, null);
+    return rows.map(row => row.id);
+  }
+  assert.deepEqual(await read('asc&limit=1'), ids.slice(0, 1));
+  assert.deepEqual(await read('asc&limit=1&page=2'), ids.slice(1, 2));
+  assert.deepEqual(await read('asc&limit=2&page=2'), ids.slice(2));
+  assert.deepEqual(await read('asc&limit=2&page=3'), []);
+  assert.deepEqual(await read('desc'), [...ids].reverse());
+});
+test('catalog returns HTTP 400 for invalid search parameters', async t => {
+  const request = await setup(t);
+  for (const query of [
+    'limit=0', 'page=1&page=2', 'artist=%20', 'sort=buyerId',
+    'status=sold', 'price%5B%24ne%5D=1', 'maxPrice=-5',
+  ]) {
+    const result = await request('GET', '?' + query, 400, undefined, null);
+    assert.equal(result.error.code, 'INVALID_QUERY');
+  }
+});

@@ -85,3 +85,14 @@ Aucun support S5 trouvé dans le dépôt. Choix pédagogique fondé sur le skill
 GET /api/v1/users/me/listings.csv exporte les annonces du vendeur connecté, avec filtre facultatif status. Les lignes sont formatées de manière synchrone. Un curseur MongoDB par lots de 100 et un générateur asynchrone alimentent pipeline, qui tient compte du débit de la réponse HTTP. La première lecture précède les en-têtes pour conserver le traitement des erreurs JSON. Le curseur est fermé dans finally même après interruption.
 
 npm test — 19 tests réussis après correction d'une assertion qui exigeait des guillemets autour du nom de fichier renvoyé par Express. Trois tests d'intégration CSV sur base dédiée dont 205 annonces, deux tests unitaires avec erreurs simulées, 14 tests précédents conservés. Le README contient la démonstration curl. Prochaine étape après validation — S6, consolidation et choix des bonus.
+
+## S6 — Consolidation et recherche dans le catalogue
+- Départ et version Node [révision et version réellement utilisées]
+- Contribution [travail réalisé, adaptation du guide et aide reçue]
+- Décision [raison du choix des filtres et de la pagination facultative]
+- Tests ciblés [commande et bilan]
+- Suite complète [réussites, échecs et corrections]
+- Essais manuels [réponses observées, droits et notifications]
+- Limites [points ouverts et impact]
+- Relecture du binôme [date et résultat, ou en attente]
+- Prochaine étape [S7 après validation commune]

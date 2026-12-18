@@ -1,8 +1,8 @@
-# Contrat REST V1 — S5
+# Contrat REST V1 — S6
 
 Les douze routes sont disponibles. La connexion renvoie un JWT signé en HS256, valable une heure par défaut. Achat direct simulé sans paiement.
 
-Préfixe `/api/v1`. JSON sauf 204 sans corps et téléchargement CSV. Seul l’export accepte un paramètre de requête. Chaque `:id` désigne un ObjectId d'annonce sérialisé. Accès privé par `Authorization: Bearer <token>` vérifié, identité extraite du token. Les exemples utilisent des identifiants abrégés.
+Préfixe `/api/v1`. JSON sauf 204 sans corps et téléchargement CSV. Le catalogue public et l'export CSV acceptent des paramètres de requête. Chaque `:id` désigne un ObjectId d'annonce sérialisé. Accès privé par `Authorization: Bearer <token>` vérifié, identité extraite du token. Les exemples utilisent des identifiants abrégés.
 
 | Méthode et chemin | Accès | Corps | Succès et exemple | Erreurs propres à la route |
 |---|---|---|---|---|
@@ -12,12 +12,25 @@ Préfixe `/api/v1`. JSON sauf 204 sans corps et téléchargement CSV. Seul l’e
 | GET /users/me/listings | Privé, vendeur courant | Aucun | 200 [Listing], hors deleted, avec purchase si vendu | 401 |
 | GET /users/me/listings.csv | Privé, vendeur courant | Aucun | 200 CSV, filtre status facultatif | 400, 401 |
 | GET /users/me/purchases | Privé, acheteur courant | Aucun | 200 [Receipt] | 401 |
-| GET /listings | Public | Aucun | 200 [Listing], available uniquement, plus récentes en premier | — |
+| GET /listings | Public | Aucun | 200 [Listing], voir catalogue | 400 |
 | GET /listings/:id | Public | Aucun | 200 Listing, y compris sold | 400, 404 |
 | POST /listings | Privé | Publication | 201 Listing | 400 |
 | PATCH /listings/:id | Privé, vendeur | Publication partielle | 200 Listing | 400, 403, 404, 409 |
 | DELETE /listings/:id | Privé, vendeur | Aucun | 204 | 400, 403, 404, 409 |
 | POST /listings/:id/purchase | Privé, autre utilisateur | Aucun | 201 Receipt | 400, 403, 404, 409 |
+
+## Catalogue public
+
+GET /api/v1/listings retourne un tableau JSON d'annonces disponibles.
+Aucun jeton ni corps requis. Tous les paramètres sont facultatifs.- artist et genre, correspondance exacte sensible à la casse.
+  Espaces extérieurs retirés, 1 à 150 et 1 à 60 caractères.- maxPrice, plafond inclus en centimes EUR, entier positif sûr.- sort, createdAt par défaut ou price.- order, desc par défaut ou asc. Même sens pour le départage par _id.- page, de 1 à 1000. limit, de 1 à 50.
+  Fournir l'un active la pagination. Valeurs implicites 1 et 20.
+  Sans les deux, tous les résultats correspondants sont renvoyés.
+Les nombres utilisent uniquement les chiffres décimaux sans zéro initial.
+Clé inconnue, répétée ou valeur invalide donnent HTTP 400, code INVALID_QUERY.
+Aucun résultat ou page vide donne HTTP 200 avec [].
+Exemple de filtre et tri sur un prix maximal de 25 EUR
+GET /api/v1/listings?artist=Daft%20Punk&maxPrice=2500&sort=price&order=asc
 
 ## Export CSV privé
 

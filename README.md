@@ -115,6 +115,21 @@ Dans Compass, actualiser la connexion locale puis ouvrir `vinyl_marketplace`. Ac
 
 Les tests nécessitent MongoDB local sur 127.0.0.1:27017. Chaque exécution crée et nettoie sa propre base vinyl_test_<UUID>, indépendamment de MONGODB_URI. Ne jamais utiliser un serveur de production pour ces essais.
 
+## 5. Rechercher des vinyles
+Le catalogue public accepte artist, genre, maxPrice, sort, order, page
+et limit. Les filtres de texte sont exacts et sensibles à la casse.
+maxPrice est exprimé en centimes EUR. Le tri est stable à données fixes.
+```bash
+url=http://127.0.0.1:3000/api/v1/listings
+curl -i "$url"
+curl -i "$url?artist=Daft%20Punk&maxPrice=2500"
+curl -i "$url?sort=price&order=asc&page=1&limit=10"
+curl -i "$url?limit=51"
+```
+Les trois premiers appels répondent 200 avec un tableau, éventuellement
+vide. Le dernier répond 400 avec le code INVALID_QUERY.
+Le contrat détaillé figure dans [docs/api-routes.md](docs/api-routes.md).
+
 ## Conception
 
 Consulter le [modèle](docs/database-model.md), le [contrat API](docs/api-routes.md) et le [suivi des séances](docs/progress.md).

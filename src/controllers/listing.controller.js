@@ -1,13 +1,15 @@
 const HttpError = require('../HttpError');
 const service = require('../services/listing.service');
 const validateListing = require('../validation');
+const parseListingQuery = require('../validators/listingQuery');
 
 function publicListing({ id, sellerId, vinyl, price, condition, description, status }) {
   return { id, sellerId, vinyl, price, condition, description, status };
 }
 
 async function list(req, res) {
-  const items = await service.list();
+  const options = parseListingQuery(req.query);
+  const items = await service.list(options);
   res.json(items.map(publicListing));
 }
 

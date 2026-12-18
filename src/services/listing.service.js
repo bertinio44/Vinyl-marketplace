@@ -1,8 +1,20 @@
 const Listing = require('../models/Listing');
 const HttpError = require('../HttpError');
 
-function list() {
-  return Listing.find({ status: 'available' }).sort({ createdAt: -1, _id: -1 });
+function list(options) {
+  const { artist, genre, maxPrice, sort, direction, page, limit } = options;
+  const filter = { status: 'available' };
+  if (artist !== undefined) filter['vinyl.artist'] = artist;
+  if (genre !== undefined) filter['vinyl.genre'] = genre;
+  if (maxPrice !== undefined) filter.price = { $lte: maxPrice };
+  const query = Listing.find(filter).sort({
+    [sort]: direction,
+    _id: direction,
+  });
+  if (limit !== undefined) {
+    query.skip((page - 1) * limit).limit(limit);
+  }
+  return query.exec();
 }
 
 async function get(id) {
