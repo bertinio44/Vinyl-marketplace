@@ -1,6 +1,56 @@
 # Vinyl Marketplace
 
-API REST Node.js et Express 5 pour une marketplace de vinyles. Étape S5 avec MongoDB local, bcrypt, JWT, WebSockets (ws) et export CSV. Achat direct simulé sans paiement. Ne pas exposer cette version sur Internet.
+API REST Node.js et Express 5 pour une marketplace de vinyles. MongoDB, bcrypt, JWT, Socket.IO, messagerie privée avec Pug et export CSV. Achat direct simulé sans paiement. Ne pas exposer cette version sur Internet.
+
+## Démarrage avec Docker Compose
+
+Depuis la racine du dépôt sous WSL, activer Docker Desktop avec l’intégration WSL ou démarrer Docker Engine installé dans la distribution avec `sudo service docker start`. Vérifier que `docker info` affiche la partie serveur. Docker Compose v2 et OpenSSL sont nécessaires. Arrêter le serveur Node local avant de réutiliser le port 3000.
+
+```bash
+docker info
+cp -n .env.example .env
+sed -i "s/^JWT_SECRET=$/JWT_SECRET=$(openssl rand -hex 32)/" .env
+docker compose config --quiet
+docker compose up --build -d --wait
+docker compose ps
+curl -fsS http://127.0.0.1:3000/health
+```
+
+Le secret doit contenir au moins 32 caractères. Si le fichier local est déjà configuré, le conserver. Le résultat attendu est `{"ready":true}`. Si le port est occupé, utiliser `PORT=3001 docker compose up --build -d --wait` et adapter les URL. L’API est publiée sur la boucle locale. MongoDB reste sur le réseau Compose, sans port publié. La base du volume vinyl_data est indépendante de la base WSL utilisée dans Compass. Les comptes locaux doivent donc être recréés dans Docker.
+
+```bash
+docker compose logs --tail 60 api mongo
+docker compose down
+```
+
+La dernière commande arrête les conteneurs en conservant le volume. Au prochain lancement, vérifier que les comptes et annonces sont toujours présents. Les commandes npm et les tests automatisés ci-dessous concernent le mode local avec MongoDB sur le port 27017.
+
+## Essayer la messagerie dans les deux modes
+
+Créer deux comptes via Bruno avec POST /api/v1/auth/register ou, depuis Bash, utiliser ces exemples de développement une seule fois.
+
+```bash
+api=http://127.0.0.1:3000/api/v1
+curl -i "$api/auth/register" --json '{"username":"Alice","email":"alice@example.invalid","password":"DemoAlice123!"}'
+curl -i "$api/auth/register" --json '{"username":"Bob","email":"bob@example.invalid","password":"DemoBob123!"}'
+```
+
+Publier une annonce avec Alice depuis Bruno ou dans le même terminal Bash. Si le catalogue contient déjà une annonce disponible, utiliser son vendeur et un autre compte.
+
+```bash
+token=$(curl -fsS "$api/auth/login" --json '{"email":"alice@example.invalid","password":"DemoAlice123!"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+curl -fsS "$api/listings" -H "Authorization: Bearer $token" \
+  --json '{"vinyl":{"artist":"Joni Mitchell","title":"Blue"},"condition":"NM","price":1800}'
+unset token
+```
+
+1. Ouvrir [le chat](http://127.0.0.1:3000/chat/) dans deux onglets. Connecter Alice et Bob séparément.
+2. Chez Bob, sélectionner Blue et cliquer sur **Ouvrir la discussion**. Envoyer un message.
+3. Chez Alice, cliquer sur **Actualiser** pour découvrir les nouvelles conversations. Choisir la discussion avec Bob puis répondre. Les messages du fil ouvert arrivent en direct.
+4. Recharger la page et se reconnecter pour vérifier l'historique. Les messages envoyés hors ligne restent accessibles. Quitter ferme la session de la page, sans supprimer les messages ni révoquer le JWT.
+5. Avec un troisième compte, vérifier que le fil privé est absent. Le même disque peut faire l'objet de plusieurs conversations indépendantes.
+
+La page Pug charge le client Socket.IO fourni par le serveur. Les anciens clients WebSocket bruts doivent migrer. L'historique est chargé intégralement à l'ouverture. Voir [le contrat](docs/api-routes.md) et [la conception](docs/chat-design.md).
 
 ## 1. Préparer Node.js dans WSL
 
@@ -73,7 +123,7 @@ buyer=$(create_account Buyer)
 printf '%s\n' "$seller" | npm run --silent listen &
 ```
 
-Attendre la ligne `Connected. Waiting for sales.` avant de continuer dans le même terminal. Le client lit le JWT du vendeur sur son entrée standard et reste actif en arrière-plan. Pour vérifier manuellement la confidentialité, ouvrir également un client WebSocket avec un autre compte dans un outil acceptant les en-têtes HTTP. Utiliser `ws://127.0.0.1:3000/api/v1/ws` et `Authorization: Bearer <token>`. Seul le vendeur doit recevoir la vente. Les tests automatisés réalisent cette vérification avec trois connexions.
+Attendre la ligne `Connected. Waiting for sales.` avant de continuer dans le même terminal. Le client lit le JWT du vendeur sur son entrée standard et reste actif en arrière-plan. Pour tester avec l'acheteur, utiliser aussi `printf '%s\n' "$buyer" | npm run --silent listen &`. Seul le vendeur doit recevoir la vente. Les tests automatisés réalisent cette vérification avec trois connexions.
 
 ```bash
 curl -fsS "$api/auth/me" -H "Authorization: Bearer $seller"
@@ -92,7 +142,7 @@ Le détail public répond 200. La modification par l'acheteur renvoie 403. Le pr
 Pour tester uniquement la partie temps réel sur une base temporaire, exécuter depuis la racine du dépôt avec MongoDB actif.
 
 ```bash
-npm test -- --test-name-pattern='WebSocket|seller connections'
+npm test -- --test-name-pattern='Socket.IO|seller connections'
 ```
 
 ### Exporter ses annonces et ses ventes

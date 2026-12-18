@@ -1,0 +1,36 @@
+doctype html
+html(lang="fr")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    meta(http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' ws://localhost:* ws://127.0.0.1:*")
+    title Messages · Vinyl Marketplace
+    link(rel="stylesheet" href="/assets/chat.css")
+    script(src="/socket.io/socket.io.js" defer)
+    script(src="/assets/chat.js" defer)
+  body
+    main(data-chat-id=chatId)
+      small VINYL MARKETPLACE
+      h1 Messages privés
+      form#login
+        label Adresse e-mail
+          input(name="email" type="email" autocomplete="username" required)
+        label Mot de passe
+          input(name="password" type="password" autocomplete="current-password" required)
+        button Se connecter
+      section(hidden)
+        div
+          strong#me
+          button#leave Quitter
+        form#open
+          label Contacter un vendeur
+            select#listing(required)
+          button Ouvrir la discussion
+        label Mes conversations
+          select#chats
+        button#refresh Actualiser
+        article(role="log" aria-label="Conversation")
+        form#send
+          input#text(required maxlength="500" placeholder="Écrire un message…" aria-label="Message")
+          button(disabled) Envoyer
+      p#status(role="status")

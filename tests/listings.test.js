@@ -2,7 +2,7 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const createServer = require('../src/httpServer');
-const WebSocket = require('ws');
+const { io } = require('socket.io-client');
 
 const data = { vinyl: { title: 'Blue', artist: 'Joni Mitchell' }, price: 1800, condition: 'NM' };
 
@@ -66,7 +66,7 @@ async function setup(t) {
     return result;
   };
   request.exportUrl = url + '/users/me/listings.csv';
-  request.wsUrl = url.replace('http:', 'ws:') + '/ws';
+  request.wsUrl = new URL(url).origin;
   return request;
 }
 
@@ -207,74 +207,69 @@ test('purchase competing with price update or withdrawal preserves invariants', 
   }
 });
 
-async function subscribe(t, url, token) {
-  const client = new WebSocket(url, { headers: { Authorization: 'Bearer ' + token } });
-  t.after(() => client.terminate());
-  await once(client, 'open');
+async function subscribe(t, url, token, userId) {
+  const client = io(url, { auth: { token, userId }, reconnection: false });
+  t.after(() => client.disconnect());
+  await new Promise((resolve, reject) => {
+    client.once('connect', resolve);
+    client.once('connect_error', reject);
+  });
   return client;
 }
 
-test('WebSocket rejects missing, expired and forged credentials and user-selected subscriptions', async t => {
+test('Socket.IO rejects missing, expired and forged credentials', async t => {
   const { wsUrl } = await setup(t);
   const expired = jwt.sign({}, process.env.JWT_SECRET, { subject: seller.id, expiresIn: -1 });
   for (const token of [null, expired, 'invalid']) {
-    const client = new WebSocket(wsUrl, { headers: token ? { Authorization: 'Bearer ' + token } : {} });
-    await assert.rejects(once(client, 'open'), /401/);
+    await assert.rejects(subscribe(t, wsUrl, token), /Unauthorized/);
   }
-  await assert.rejects(subscribe(t, wsUrl + '?userId=' + seller.id, otherToken), /404/);
 });
 
-test('only seller connections receive one persisted sale, including concurrent purchases', { timeout: 8000 }, async t => {
+test('only seller connections receive one persisted sale', { timeout: 8000 }, async t => {
   const request = await setup(t);
   const clients = await Promise.all([sellerToken, sellerToken, otherToken].map(token =>
-    subscribe(t, request.wsUrl, token)));
+    subscribe(t, request.wsUrl, token, seller.id)));
   const messages = clients.map(client => {
     const received = [];
-    client.on('message', raw => received.push(JSON.parse(raw)));
+    client.on('listing:sold', event => received.push(event));
     return received;
   });
   const item = await request('POST', '', 201, data);
   const path = '/' + item.id + '/purchase';
-  const persisted = once(clients[0], 'message').then(() => Listing.findById(item.id));
+  const persisted = once(clients[0], 'listing:sold').then(() => Listing.findById(item.id));
   await request('POST', path, 403);
   const buy = () => request('POST', path, null, undefined, otherToken);
   assert.deepEqual((await Promise.all([buy(), buy()])).sort(), [201, 409]);
   const sold = await persisted;
   assert.equal(sold.status, 'sold');
-  // A pong follows any previously queued frames on the same connection.
-  await Promise.all(clients.map(client => {
-    const pong = once(client, 'pong');
-    client.ping();
-    return pong;
-  }));
-  const event = { event: 'listing:sold', data: { listingId: item.id, status: 'sold',
-    amount: item.price, purchasedAt: sold.purchase.purchasedAt.toISOString() } };
+  // Wait for a later acknowledgement on each connection before counting events.
+  await Promise.all(clients.map(client => client.timeout(2000).emitWithAck('join_room', 'invalid')));
+  const event = { listingId: item.id, status: 'sold',
+    amount: item.price, purchasedAt: sold.purchase.purchasedAt.toISOString() };
   assert.deepEqual(messages, [[event], [event], []]);
 });
 
-test('an expired WebSocket closes and an offline seller can retrieve the sale', { timeout: 8000 }, async t => {
+test('an expired Socket.IO connection closes and an offline seller can retrieve the sale', { timeout: 8000 }, async t => {
   const request = await setup(t);
   const token = jwt.sign({}, process.env.JWT_SECRET, { subject: seller.id, expiresIn: '2s' });
   const socket = await subscribe(t, request.wsUrl, token);
-  const [code] = await once(socket, 'close');
-  assert.equal(code, 1008);
+  const [reason] = await once(socket, 'disconnect');
+  assert.equal(reason, 'io server disconnect');
   const item = await request('POST', '', 201, data);
   const receipt = await request('POST', '/' + item.id + '/purchase', 201, undefined, otherToken);
   const [sold] = await request('GET', '/users/me/listings', 200);
   assert.equal(sold.purchase.purchasedAt, receipt.purchasedAt);
 });
 
-test('WebSocket receives a normal server shutdown frame', { timeout: 5000 }, async t => {
+test('Socket.IO closes on server shutdown', { timeout: 5000 }, async t => {
   const server = createServer().listen(0, '127.0.0.1');
-  t.after(() => {
-    if (server.listening) server.shutdown();
-  });
+  t.after(() => { if (server.listening) server.shutdown(); });
   await once(server, 'listening');
-  const url = `ws://127.0.0.1:${server.address().port}/api/v1/ws`;
-  const client = await subscribe(t, url, sellerToken);
-  const closed = once(client, 'close');
+  const client = await subscribe(t, 'http://127.0.0.1:' + server.address().port, sellerToken);
+  const closed = once(client, 'disconnect');
   server.shutdown();
-  assert.equal((await closed)[0], 1001);
+  await closed;
+  assert.equal(client.connected, false);
 });
 
 test('CSV export requires a valid identity and a single supported filter', async t => {

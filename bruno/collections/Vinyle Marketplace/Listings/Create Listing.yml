@@ -1,0 +1,41 @@
+info:
+  name: Create Listing
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: http://127.0.0.1:3000/api/v1/listings
+  body:
+    type: json
+    data: |-
+      {
+        "vinyl": {
+          "title": "Discovery",
+          "artist": "Daft Punk",
+          "genre": "Electronic",
+          "releaseYear": 2001,
+          "format": "LP"
+        },
+        "price": 2500,
+        "condition": "VG+",
+        "description": "Vinyle en excellent état"
+      }
+  auth:
+    type: bearer
+    token: "{{sellerToken}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("listingId", res.getBody().id);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

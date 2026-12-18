@@ -1,0 +1,25 @@
+info:
+  name: Update Listing
+  type: http
+  seq: 4
+
+http:
+  method: PATCH
+  url: http://127.0.0.1:3000/api/v1/listings/{{listingId}}
+  body:
+    type: json
+    data: |-
+      {
+        "price": 3000,
+        "description": "Vinyle en parfait état avec pochette originale"
+      }
+  auth:
+    type: bearer
+    token: "{{sellerToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
