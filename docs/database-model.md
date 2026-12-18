@@ -1,6 +1,6 @@
-# Modèle V1 proposé — S0
+# Modèle MongoDB
 
-Hypothèse à valider avec le binôme avant implémentation — achat direct simulé, un exemplaire par annonce, sans paiement réel.
+Achat direct simulé, un exemplaire par annonce, sans paiement réel.
 
 ## MCD
 
@@ -10,15 +10,20 @@ erDiagram
     USER ||--o{ PURCHASE : makes
     LISTING ||--|| VINYL : describes
     LISTING ||--o| PURCHASE : results_in
+    USER ||--o{ CHAT : initiates
+    USER ||--o{ CHAT : sells
+    LISTING ||--o{ CHAT : concerns
+    CHAT ||--o{ MESSAGE : contains
+    USER ||--o{ MESSAGE : writes
 ```
 
 Un utilisateur peut vendre et acheter plusieurs disques. Chaque annonce a un seul vendeur et décrit un disque propre à cette annonce. Elle peut donner lieu à un seul achat, par un seul autre utilisateur.
 
 ## Stockage MongoDB
 
-Deux collections. Les références aux comptes évitent de recopier leurs données privées. La description du disque suit le cycle de vie de l'annonce. Imbriquer l'achat permet d'enregistrer la vente et son montant en une seule écriture. Des offres multiples imposeraient de revoir cette cardinalité.
+Quatre collections. Les références aux comptes évitent de recopier leurs données privées. La description du disque suit le cycle de vie de l'annonce. Imbriquer l'achat permet d'enregistrer la vente et son montant en une seule écriture. Des offres multiples imposeraient de revoir cette cardinalité.
 
-Champs requis sauf mention contraire. Les deux collections portent un `_id` ObjectId et des dates `createdAt` et `updatedAt` gérées par le serveur.
+Champs requis sauf mention contraire. Les collections users et listings portent un `_id` ObjectId et des dates `createdAt` et `updatedAt` gérées par le serveur.
 
 | Collection | Champ | Type et contraintes proposées |
 |---|---|---|
@@ -56,3 +61,9 @@ Les textes requis restent non vides après retrait des espaces externes. Les tro
 ## Historique S2
 
 En S2, le vendeur local de démonstration utilisait un ObjectId réservé et un compte sans connexion possible (marqueur ! dans passwordHash). Aucun identifiant de vendeur fourni par le client. Depuis S3, seuls les comptes inscrits peuvent publier. Les anciens documents sont conservés sans réattribution. Les tests emploient une base distincte par exécution.
+
+## Conversations et messages
+
+- chats contient listingId, buyerId et sellerId (ObjectId requis et immuables), createdAt et updatedAt (Date). Index unique sur listingId et buyerId. Des index séparés sur buyerId et sellerId accélèrent la liste des conversations du compte.
+- messages contient chatId, from (ObjectId requis), text (String de 1 à 500 caractères après trim), createdAt (Date serveur). Index composé chatId, createdAt, _id pour la lecture chronologique. Les messages sont séparés pour que la taille du document chat reste bornée.
+- Seuls les deux participants peuvent consulter et écrire. Le vendeur vient de l'annonce, l'auteur du JWT. Un acheteur potentiel peut contacter le vendeur avant tout achat. Les fils existants restent utilisables après vente ou retrait.

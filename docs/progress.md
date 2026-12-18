@@ -96,3 +96,22 @@ npm test — 19 tests réussis après correction d'une assertion qui exigeait de
 - Limites [points ouverts et impact]
 - Relecture du binôme [date et résultat, ou en attente]
 - Prochaine étape [S7 après validation commune]
+## Compléments S6 en parallèle du catalogue
+
+Chat HTML limité aux comptes connectés, présence et messages temporaires sans collection supplémentaire. Le serveur attend la vérification du JWT et du compte avant la connexion. Le routage local est synchrone et les écritures WebSocket asynchrones. Le canal de vente reste distinct. Support du professeur sur les WebSockets encore absent lors de cette révision.
+
+Après correction de la synchronisation du test de présence, npm test donne 20 réussites sur 20. Essai Chromium réussi avec deux onglets et messages dans les deux sens. Les tests emploient des bases temporaires.
+
+Dockerfile et Compose pour Node 24 et MongoDB 8 avec volume dédié. docker compose config --quiet réussi. Le moteur Docker local est arrêté et sudo demande un mot de passe. Construction, démarrage et persistance du volume à vérifier avant validation. Travaux du binôme sur le catalogue encore à intégrer.
+
+## Relecture du support S4
+
+Lecture des 12 diapositives de S4_WebSockets.pptx fourni hors dépôt. Le chat temporaire diffère de l'exercice de la diapositive 11. Voir [la proposition de migration](chat-design.md) pour le modèle, le contrat et les tests à prévoir. Validation du binôme en attente avant modification des collections et du protocole.
+
+## Migration S4 validée pour implémentation — Pug et Socket.IO
+
+Remplacement du chat temporaire par des conversations privées persistantes par annonce. Le serveur partage son port avec Socket.IO, stocke io dans Express et vérifie le JWT. Les routes et join_room partagent le contrôle des participants. Le POST attend l'enregistrement du message avant new_message. Les ventes gardent leurs notifications privées. Le rendu Pug et les assets sont inclus dans le Dockerfile.
+
+Les contrôles de format et la projection JSON sont synchrones. Les accès MongoDB et HTTP sont asynchrones. Le navigateur charge annonces et conversations en parallèle puis rejoint la room avant de charger l'historique pour éviter les messages manqués. Les identifiants servent à dédupliquer.
+
+Le premier lancement a trouvé MongoDB arrêté. Sur une instance temporaire dédiée, npm test a réussi les 20 tests. Vérifications avec deux acheteurs sur une annonce, interdiction d'accès croisé, usurpation refusée, historique après redémarrage du serveur HTTP et notification de vente. Un essai Chromium à deux comptes a validé Pug, les échanges bidirectionnels en texte brut et la récupération après rechargement. docker compose config --quiet réussi. Le moteur Docker reste indisponible pour la construction et le lancement. Le catalogue du binôme reste à intégrer.

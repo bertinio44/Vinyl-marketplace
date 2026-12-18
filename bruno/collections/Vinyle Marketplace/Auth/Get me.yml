@@ -1,0 +1,18 @@
+info:
+  name: Get me
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: http://127.0.0.1:3000/api/v1/auth/me
+  auth:
+    type: bearer
+    token: "{{sellerToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

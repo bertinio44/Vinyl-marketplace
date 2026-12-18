@@ -13,7 +13,7 @@ async function start() {
     server.shutdown(() => mongoose.disconnect());
     process.exitCode = 1;
   });
-  server.listen(port, '127.0.0.1', () => {
+  server.listen(port, process.env.HOST || '127.0.0.1', () => {
     console.log(`Listening on http://127.0.0.1:${port}/api/v1/listings`);
   });
   function stop() {

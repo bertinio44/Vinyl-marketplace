@@ -30,6 +30,9 @@
     "ws": "^8.23.2"
   },
   "allowScripts": {
-    "bcrypt@6.0.0": true
+    "bcrypt@6.0.0": true,
+    "pug": "^3.0.4",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4"
   }
 }

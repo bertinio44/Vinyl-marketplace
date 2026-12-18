@@ -1,6 +1,6 @@
 # Contrat REST V1 — S6
 
-Les douze routes sont disponibles. La connexion renvoie un JWT signé en HS256, valable une heure par défaut. Achat direct simulé sans paiement.
+Les seize routes sont disponibles. La connexion renvoie un JWT signé en HS256, valable une heure par défaut. Achat direct simulé sans paiement.
 
 Préfixe `/api/v1`. JSON sauf 204 sans corps et téléchargement CSV. Le catalogue public et l'export CSV acceptent des paramètres de requête. Chaque `:id` désigne un ObjectId d'annonce sérialisé. Accès privé par `Authorization: Bearer <token>` vérifié, identité extraite du token. Les exemples utilisent des identifiants abrégés.
 
@@ -31,6 +31,16 @@ Clé inconnue, répétée ou valeur invalide donnent HTTP 400, code INVALID_QUER
 Aucun résultat ou page vide donne HTTP 200 avec [].
 Exemple de filtre et tri sur un prix maximal de 25 EUR
 GET /api/v1/listings?artist=Daft%20Punk&maxPrice=2500&sort=price&order=asc
+## Conversations privées
+
+| Méthode et chemin | Accès | Corps | Succès | Erreurs |
+|---|---|---|---|---|
+| POST /chats | Acheteur potentiel connecté | {"listingId":"…"} | 201 ou 200 si existante | 400, 401, 403, 404, 409 |
+| GET /chats | Compte connecté | Aucun | 200 tableau de ses conversations | 401 |
+| GET /chats/:chatId/messages | Membre | Aucun | 200 tableau chronologique | 400, 401, 403, 404 |
+| POST /chats/:chatId/messages | Membre | {"text":"Bonjour"} | 201 message sauvegardé | 400, 401, 403, 404 |
+
+Une conversation renvoie id, listingId, buyerId et sellerId. La liste ajoute peer (pseudo du correspondant) et vinyl. Le serveur fixe from. Les champs supplémentaires sont refusés. Texte de 1 à 500 caractères après trim. Un nouveau fil exige une annonce disponible appartenant à un autre compte. Les anciens restent ouverts.
 
 ## Export CSV privé
 
@@ -61,14 +71,12 @@ Exemple d'erreur — `{"error":{"code":"VALIDATION_ERROR","message":"Invalid pri
 
 400 pour entrée ou identifiant invalide, 401 sur toute route privée sans token valide, 403 pour absence de droits ou achat de sa propre annonce, 404 pour annonce inconnue ou retirée, 409 pour doublon, vente déjà réalisée ou prix modifié pendant l'achat. Toute route peut retourner 500 sans détails internes.
 
-## S4 — WebSocket de vente
+## Socket.IO et pages
 
-Ouvrir `ws://127.0.0.1:3000/api/v1/ws` avec l'en-tête HTTP `Authorization: Bearer <token>` lors de la négociation. Aucun paramètre ni message d'abonnement. Un client capable de définir cet en-tête est nécessaire. Le serveur refuse une identité absente ou invalide (401) et un autre chemin (404). À expiration du JWT, fermeture avec le code 1008. Se reconnecter avec un nouveau jeton.
+GET /health renvoie 200 si MongoDB est connecté, sinon 503. GET /chat/ et /chat/:chatId servent le formulaire Pug sans données privées. Les requêtes REST exigent le JWT Bearer pour toutes les conversations.
 
-Après confirmation de la vente par MongoDB, chaque connexion active du vendeur reçoit un message JSON. Exemple pour 18 EUR.
+Socket.IO utilise le chemin standard /socket.io/ sur le port HTTP. Passer auth.token à io(). Un JWT invalide déclenche connect_error. À expiration, le serveur déconnecte le client. Les anciennes URL /api/v1/ws et /api/v1/chat sont retirées.
 
-```json
-{"event":"listing:sold","data":{"listingId":"507f1f77bcf86cd799439011","status":"sold","amount":1800,"purchasedAt":"2026-01-01T12:00:00.000Z"}}
-```
-
-Pas de diffusion aux autres comptes ni de rejeu après reconnexion. La vente reste valide en cas d'échec réseau. Le vendeur retrouve la vente via GET /api/v1/users/me/listings.
+- join_room reçoit chatId et une fonction de confirmation. Réponse `{"ok":true}` ou `{"ok":false,"status":403}` pour un tiers. Un ID invalide donne 400 et un fil absent 404. leave_room quitte le fil.
+- new_message transporte le même objet que le POST, par exemple `{"id":"…","chatId":"…","from":"…","text":"Bonjour","createdAt":"2026-12-18T10:00:00.000Z"}`. Après reconnexion, rejoindre le fil puis relire l’historique.
+- listing:sold est envoyé uniquement à la room personnelle du vendeur, par exemple `{"listingId":"…","status":"sold","amount":1800,"purchasedAt":"2026-12-18T10:00:00.000Z"}`. Une notification manquée reste consultable via les ventes du compte.
