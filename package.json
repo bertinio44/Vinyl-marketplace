@@ -22,17 +22,16 @@
   },
   "homepage": "https://github.com/bertinio44/Vinyl-marketplace#readme",
   "dependencies": {
-    "bcrypt": "^6.0.0",
-    "dotenv": "^18.0.10",
-    "express": "^5.3.0",
-    "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.13.4",
-    "ws": "^8.23.2"
+  "bcrypt": "^6.0.0",
+  "dotenv": "^18.0.10",
+  "express": "^5.3.0",
+  "jsonwebtoken": "^9.0.3",
+  "mongoose": "^9.13.4",
+  "pug": "^3.0.4",
+  "socket.io": "^4.8.4",
+  "socket.io-client": "^4.8.4"
   },
   "allowScripts": {
-    "bcrypt@6.0.0": true,
-    "pug": "^3.0.4",
-    "socket.io": "^4.8.4",
-    "socket.io-client": "^4.8.4"
+    "bcrypt@6.0.0": true
   }
 }
